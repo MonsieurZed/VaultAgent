@@ -12,6 +12,9 @@
 //! Tâche 4.5b : interface native (`ui_window`, `ui_controls`, `ui_tray`, `ui_menu`, `ui_icon`, `ui_system`) : fenêtres,
 //! contrôles, icône de barre, menu, bouclier en mémoire, instance unique, registre.
 //!
+//! Tâche 4.6a : installeur du client : registre HKCU (`registry`), dossiers connus (`known_folder`), raccourcis COM
+//! par vtable écrite à la main (`shortcut`).
+//!
 //! Tâche 4.4 : Windows Hello WebAuthn (`hello`) : disponibilité, enregistrement, signature d'un défi.
 
 #![cfg(windows)]
@@ -24,9 +27,12 @@ pub mod hello;
 mod hello_native;
 pub mod identity;
 pub mod input;
+pub mod known_folder;
 mod native;
 pub mod private_dir;
 pub mod raise;
+pub mod registry;
+pub mod shortcut;
 pub mod ui_controls;
 pub mod ui_icon;
 pub mod ui_menu;
@@ -52,8 +58,13 @@ pub use hello::{
 };
 pub use identity::{current_user_sid, is_elevated};
 pub use input::{TypeError, type_text};
+pub use known_folder::{KnownFolder, known_folder_path};
 pub use private_dir::create_private_directory;
 pub use raise::bring_to_front;
+pub use registry::{
+    registry_delete_tree, registry_delete_value, registry_get_text, registry_set_number, registry_set_text,
+};
+pub use shortcut::create_shortcut;
 pub use ui_controls::Control;
 pub use ui_icon::{ICON_SIZE, Icon, shield_pixels};
 pub use ui_menu::{MenuEntry, show_menu};

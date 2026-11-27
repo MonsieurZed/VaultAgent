@@ -8,6 +8,7 @@ use crate::approval_commands::{ApprovalCommand, ElevationSignArgs};
 use crate::help;
 use crate::reads::ReadCommand;
 use crate::seal::SealArgs;
+use crate::setup_args::{InstallArgs, UninstallArgs};
 use crate::window_args::{TypeArgs, WindowArgs};
 use crate::write::WriteCommand;
 use crate::write_args::{CreateArgs, FolderAction, TargetArgs, UpdateArgs};
@@ -131,6 +132,12 @@ pub enum Command {
     /// Application de barre : carte d'approbation, association, validation en une étape (Windows).
     #[command(about = "Run the tray app: approval cards, pairing, card or UAC validation (Windows).", after_help = help::TRAY)]
     Tray,
+    /// Installe le client pour l'utilisateur courant (Windows).
+    #[command(about = "Install the client for this user: Programs folder, shortcuts, optional startup (Windows).", after_help = help::INSTALL)]
+    Install(InstallArgs),
+    /// Désinstalle le client de l'utilisateur courant (Windows).
+    #[command(about = "Uninstall the client; settings and keys are kept (Windows).", after_help = help::UNINSTALL)]
+    Uninstall(UninstallArgs),
     /// Commandes d'approbation : `approvals`, `decide`, `elevation-enroll`.
     #[command(flatten)]
     Approval(ApprovalCommand),
@@ -146,26 +153,12 @@ impl Command {
     #[must_use]
     pub fn read(&self) -> Option<ReadCommand> {
         match self {
-            Self::PairRequest { .. }
-            | Self::Create(_)
-            | Self::Update(_)
-            | Self::Delete(_)
-            | Self::Restore(_)
-            | Self::Folder { .. }
-            | Self::Unlock { .. }
-            | Self::Lock
-            | Self::Seal(_)
-            | Self::Foreground
-            | Self::Tray
-            | Self::Focus(_)
-            | Self::Type(_)
-            | Self::Approval(_)
-            | Self::ElevationSign(_) => None,
             Self::Status => Some(ReadCommand::Status),
             Self::Vaults => Some(ReadCommand::Vaults),
             Self::Sharing => Some(ReadCommand::Sharing),
             Self::Catalog { search } => Some(ReadCommand::Catalog(search.clone())),
             Self::Preview { id } => Some(ReadCommand::Preview(id.clone())),
+            _ => None,
         }
     }
 }

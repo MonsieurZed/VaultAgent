@@ -9,7 +9,7 @@ les dépendances prévues et leurs justifications dans [`DEPENDANCES.md`](DEPEND
 | `vaultagent-core` | Logique pure, sans fichier, réseau ni horloge. |
 | `vaultagent-engine` | Trait `Engine` typé, types de domaine, faux moteur, moteur natif `sdk` sur le SDK Bitwarden (connexion et lectures en 2.1c, écritures en 2.1d). Licence GPL-3.0-only. |
 | `vaultagent-server` | Magasin chiffré, session, routes d'API (Linux). |
-| `vaultagent-client` | Binaire `vaultagent` : association, lecture, écriture, `seal`, remplissage ; commandes de fenêtre `foreground`, `focus`, `type` sous Windows (4.1). |
+| `vaultagent-client` | Binaire `vaultagent` : association, lecture, écriture, `seal`, remplissage ; commandes de fenêtre `foreground`, `focus`, `type` sous Windows (4.1) ; `install` et `uninstall` sous Windows (4.6a). |
 | `vaultagent-win32` | Seule crate autorisée à utiliser `unsafe` (Windows uniquement, vide ailleurs), déclarée dans son `Cargo.toml` : fenêtres, premier plan et `SendInput` (4.1), interface de barre (4.5b). |
 
 ## Commandes
@@ -496,3 +496,32 @@ Règle de validation en une étape (décision du 15/11, plan Rust) : le mode vie
 Menu : état, Demande de déverrouillage, Ouvrir le serveur, Associer ce client (aussi : double clic), Validation, Activer Windows Hello, Verrouiller maintenant, Désactiver l'acceptation automatique, Quitter. Interrogation toutes les 5 s ; une demande n'ouvre qu'une fois sa carte ou son invite.
 
 Tests : unitaires de toute la logique pure (faux transport, fausses preuves) ; Win32 réels uniquement `#[ignore]` (`cargo test -- --ignored --test-threads=1`, à ne pas lancer sans Zed : ils ouvrent une vraie icône, de vraies fenêtres et une carte). `vaultagent tray` ne se lance qu'à la main avec Zed, client .NET arrêté.
+
+## Installeur du client Windows (tâche 4.6)
+
+`vaultagent install` et `vaultagent uninstall` (Windows ; ailleurs, erreur d'usage) remplacent l'installeur .NET (`client-setup/`). L'installation se fait côte à côte avec le client .NET : autre dossier, autre entrée de désinstallation, autre valeur de démarrage.
+
+| Commande | Effet |
+|---|---|
+| `vaultagent install [--startup] [--desktop] [--replace-dotnet]` | Copie l'exécutable courant vers `%LOCALAPPDATA%\Programs\VaultAgent\vaultagent.exe` (le .NET est dans `VaultAgentClient`), écrit l'entrée de désinstallation, le raccourci du menu Démarrer `VaultAgent.lnk` (cible `vaultagent.exe`, argument `tray`), et celui du Bureau avec `--desktop`. Relancée, elle met à jour sans erreur. |
+| `vaultagent uninstall [--restore-dotnet]` | Retire la valeur de démarrage, l'entrée de désinstallation, les raccourcis, puis le dossier d'installation. |
+
+Registre (HKCU) :
+
+| Clé | Valeur |
+|---|---|
+| `Software\Microsoft\Windows\CurrentVersion\Uninstall\VaultAgent` | `DisplayName` « VaultAgent », `DisplayVersion` (version de la crate), `Publisher` « MonsieurZed », `InstallLocation`, `DisplayIcon`, `UninstallString` = `"<cible>\vaultagent.exe" uninstall`, `NoModify` et `NoRepair` à 1. |
+| `Software\Microsoft\Windows\CurrentVersion\Run` | `VaultAgent` = `"<cible>\vaultagent.exe" tray`, seulement avec `--startup`. |
+| `Software\MonsieurZed\VaultAgent\Setup` | `PreviousDotnetRun` : sauvegarde de la valeur `Run` `VaultAgentClient` du .NET. |
+
+Garde-fous et retour arrière :
+
+- `--startup` est refusé (erreur d'usage) si la valeur `Run` `VaultAgentClient` existe et que `--replace-dotnet` est absent : les deux applications de barre ne doivent pas tourner ensemble.
+- `--replace-dotnet` sauvegarde la valeur `Run` du .NET dans `PreviousDotnetRun`, puis la supprime. Aucun fichier du client .NET n'est supprimé et son processus n'est pas arrêté : le message de fin demande de le quitter à la main. `uninstall --restore-dotnet` remet la valeur depuis la sauvegarde puis efface la sauvegarde ; sans cette option, la sauvegarde reste.
+- Un dossier d'installation qui est un point de réanalyse (lien, jonction) est refusé. Si `vaultagent.exe` installé est en cours d'usage, la copie échoue avec la consigne de quitter l'application de barre ; aucun processus n'est tué.
+- Un exécutable ne peut pas se supprimer lui-même : lancé depuis le dossier installé, `uninstall` se copie dans `%TEMP%\vaultagent-uninstall\`, relance la copie avec la sous-commande cachée `uninstall --finish <dossier>` et sort ; la copie réessaie dix fois (300 ms) de supprimer le dossier. `--finish` refuse tout chemin autre que `%LOCALAPPDATA%\Programs\VaultAgent` (comparaison exacte, `..` jamais résolu). La copie temporaire reste dans `%TEMP%` (un exécutable ne se supprime pas en cours d'exécution).
+- **Conservé** : `%LOCALAPPDATA%\VaultAgent` (configuration, clé d'approbateur, clé d'élévation) n'est jamais touché ; pour couper l'accès du client, le révoquer sur le serveur.
+
+Sorties JSON sur stdout, sans secret. `install` : `{"version":1,"installPath":…,"startup":…,"desktopShortcut":…,"dotnetReplaced":…}` plus `notice` quand le .NET est remplacé ; `startup` dit si la valeur `Run` existe après l'installation. `uninstall` : `{"version":1,"uninstalled":true,"files":"removed|scheduled|absent","dotnetRestored":…,"dataKept":true,"notice":…}`. Erreurs : ligne JSON sur stderr (`usage` ou `setup-failed`, code de sortie 1 ou 2).
+
+Architecture : `setup_plan` (plan pur : chemins, valeurs, raccourcis, noms de clés), `setup_system` (trait `SetupSystem`), `windows_setup` (système réel), `fake_setup` (faux en mémoire), `install`, `uninstall`, `setup_args` (arguments clap). `vaultagent-win32` : `registry` (lecture, écriture `REG_SZ` et `REG_DWORD`, suppression de valeur et d'arbre ; sous-clé vide refusée), `known_folder` (Bureau, menu Démarrer), `shortcut` (`.lnk` par COM : `windows-sys` ne fournit pas les interfaces, la vtable d'`IShellLinkW` et d'`IPersistFile` est écrite à la main, aucune crate ajoutée ; feature `Win32_System_Com`). Tests : faux système seulement pour la logique ; en réel, un `.lnk` dans le dossier temporaire et des fichiers dans un dossier de test. Aucun test ne touche le vrai registre ni `%LOCALAPPDATA%\Programs`. L'installation réelle sur TowerZ se fait avec Zed.

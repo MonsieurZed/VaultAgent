@@ -120,3 +120,20 @@ Example:
 pub const TRAY: &str = "Runs until Quit; one instance per user session; no JSON output.
 Example:
   vaultagent tray";
+
+/// Exemple de `install`.
+pub const INSTALL: &str = "Copies this executable to %LOCALAPPDATA%\\Programs\\VaultAgent (next to the .NET client's own folder),
+adds the Start menu shortcut and the uninstall entry; --desktop adds a Desktop shortcut.
+--startup starts the tray app at sign-in; it is refused while the .NET client starts with Windows, unless
+--replace-dotnet is given: its startup entry is then saved and removed (its files and process are not touched; quit it by hand).
+Running it again updates the installation. Prints {\"version\":1,\"installPath\":…,\"startup\":…,\"desktopShortcut\":…,\"dotnetReplaced\":…}.
+Example:
+  vaultagent install --startup --replace-dotnet";
+
+/// Exemple de `uninstall`.
+pub const UNINSTALL: &str = "Removes the startup entry, the uninstall entry, the shortcuts and the install folder.
+%LOCALAPPDATA%\\VaultAgent (settings and keys) is never touched.
+--restore-dotnet puts back the .NET client's startup entry saved by `install --replace-dotnet`.
+Run from the installed executable, it finishes through a temporary copy that deletes the folder once this process ends.
+Example:
+  vaultagent uninstall --restore-dotnet";

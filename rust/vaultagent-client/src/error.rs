@@ -50,6 +50,8 @@ pub enum ClientError {
     HelloCancelled,
     /// La preuve ou l'enregistrement Windows Hello a échoué ou n'a pas passé la vérification locale.
     Hello(String),
+    /// L'installation ou la désinstallation du client a échoué (fichier, registre, raccourci, instance en cours).
+    Setup(String),
 }
 
 /// Code du serveur pour une écriture dont le résultat est inconnu.
@@ -89,6 +91,7 @@ impl ClientError {
             Self::HelloUnavailable => "hello-unavailable",
             Self::HelloCancelled => "hello-cancelled",
             Self::Hello(_) => "hello-failed",
+            Self::Setup(_) => "setup-failed",
         }
     }
 
@@ -104,6 +107,7 @@ impl ClientError {
             | Self::BadResponse(text)
             | Self::Window(text)
             | Self::Elevation(text)
+            | Self::Setup(text)
             | Self::Hello(text) => text.clone(),
             Self::TargetRefused(refusal) => refusal.reason.clone(),
             Self::Server { code, .. } if code == WRITE_INDETERMINATE => WRITE_ADVICE.to_owned(),
@@ -142,6 +146,7 @@ impl ClientError {
             | Self::Elevation(_)
             | Self::HelloUnavailable
             | Self::HelloCancelled
+            | Self::Setup(_)
             | Self::Hello(_) => ExitCode::Refused,
         }
     }
@@ -242,5 +247,13 @@ mod tests {
         assert_eq!(value["error"], "unauthorized");
         assert!(value["message"].as_str().unwrap().contains("403"));
         assert!(!line.contains('\n'));
+    }
+
+    #[test]
+    fn setup_failure_is_refused_with_its_own_code() {
+        let error = ClientError::Setup("Folder is a link.".to_owned());
+        assert_eq!(error.code(), "setup-failed");
+        assert_eq!(error.exit_code(), ExitCode::Refused);
+        assert_eq!(error.message(), "Folder is a link.");
     }
 }

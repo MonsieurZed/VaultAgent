@@ -11,12 +11,15 @@ use crate::elevation_system::ElevationSystem;
 use crate::error::ClientError;
 use crate::exit_code::ExitCode;
 use crate::hello_system::HelloSystem;
+use crate::install::run_install;
 use crate::pairing_flow::pair_and_save;
 use crate::pairing_wire::PairedOutput;
 use crate::pause::Pause;
 use crate::seal::run_seal;
 use crate::server_address::ServerAddress;
+use crate::setup_system::system as setup_system;
 use crate::transport::Transport;
+use crate::uninstall::run_uninstall;
 use crate::unlock::{Outcome, lock, unlock};
 use crate::window_commands;
 use crate::window_system::system;
@@ -107,6 +110,8 @@ fn execute(cli: &Cli, runtime: &mut Runtime<'_>, err: &mut dyn Write) -> Result<
         Command::Tray => Err(ClientError::Usage(
             "The tray app starts only from the vaultagent binary on Windows.".to_owned(),
         )),
+        Command::Install(args) => run_install(setup_system()?.as_ref(), args),
+        Command::Uninstall(args) => run_uninstall(setup_system()?.as_ref(), args),
         Command::Focus(args) => window_commands::focus(system()?.as_ref(), args),
         Command::ElevationSign(args) => run_sign(runtime.elevation, runtime.program_data.as_deref(), args),
         other => {

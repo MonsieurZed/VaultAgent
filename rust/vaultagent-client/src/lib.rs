@@ -1,6 +1,9 @@
 //! Client `VaultAgent` (bibliothèque et binaire `vaultagent`) : association, lecture, écriture, déverrouillage
 //! et remplissage. Sorties JSON versionnées et codes de sortie stables.
 //!
+//! Tâche 4.6a : installeur `install` et `uninstall` (Windows) : plan pur (`setup_plan`), trait `SetupSystem`, système réel
+//! (`windows_setup`) et faux en mémoire (`fake_setup`).
+//!
 //! Tâche 4.5b : application de barre `tray` : logique pure (`tray_select`, `tray_menu`, `tray_status`,
 //! `tray_actions`, `elevation_disable`, `translate`, `iso_time`) et interface Win32 (Windows seulement).
 //!
@@ -40,6 +43,7 @@ pub mod error;
 pub mod exit_code;
 pub mod fake_elevation;
 pub mod fake_hello;
+pub mod fake_setup;
 pub mod fake_transport;
 pub mod fill;
 pub mod hello_cose;
@@ -51,6 +55,8 @@ pub mod hello_proof;
 pub mod hello_system;
 pub mod help;
 pub mod https_transport;
+pub mod install;
+mod install_tests;
 pub mod iso_time;
 pub mod machine_name;
 #[cfg(windows)]
@@ -67,6 +73,9 @@ pub mod reads;
 pub mod run;
 pub mod seal;
 pub mod server_address;
+pub mod setup_args;
+pub mod setup_plan;
+pub mod setup_system;
 pub mod target_check;
 pub mod target_report;
 pub mod target_requirement;
@@ -90,6 +99,8 @@ pub mod tray_select;
 pub mod tray_status;
 #[cfg(windows)]
 pub mod tray_worker;
+pub mod uninstall;
+mod uninstall_tests;
 pub mod unlock;
 pub mod window_args;
 pub mod window_commands;
@@ -98,6 +109,8 @@ pub mod window_system;
 pub mod windows_elevation;
 #[cfg(windows)]
 pub mod windows_hello;
+#[cfg(windows)]
+pub mod windows_setup;
 #[cfg(windows)]
 pub mod windows_system;
 pub mod write;
