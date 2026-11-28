@@ -17,6 +17,10 @@ path = "src/lib.rs"
 name = "vaultagent"
 path = "src/main.rs"
 
+[[bin]]
+name = "vaultagent-tray"
+path = "src/main_tray.rs"
+
 [dependencies]
 vaultagent-core = { path = "../vaultagent-core" }
 serde.workspace = true

@@ -1,14 +1,16 @@
 //! Commande `install` : copie de l'exécutable, entrée de désinstallation, raccourcis, démarrage automatique et
 //! remplacement facultatif du client .NET, appliqués à travers `SetupSystem`.
 
+use std::path::Path;
+
 use serde::Serialize;
 
 use crate::error::ClientError;
 use crate::exit_code::ExitCode;
 use crate::setup_args::InstallArgs;
 use crate::setup_plan::{
-    BACKUP_NAME, DOTNET_RUN_NAME, InstallOptions, InstallPlan, Locations, RUN_KEY, RUN_NAME, SETUP_KEY, UNINSTALL_KEY,
-    plan_install, same_path,
+    BACKUP_NAME, DOTNET_RUN_NAME, InstallOptions, InstallPlan, Locations, RUN_KEY, RUN_NAME, SETUP_KEY, TRAY_EXE_NAME,
+    UNINSTALL_KEY, plan_install, same_path,
 };
 use crate::setup_system::{Folder, RegistryValue, SetupSystem};
 use crate::unlock::Outcome;
@@ -61,22 +63,38 @@ fn guard_startup(system: &dyn SetupSystem, options: InstallOptions) -> Result<()
     Ok(())
 }
 
-/// Copie l'exécutable courant dans le dossier d'installation, sauf s'il y est déjà.
+/// Copie les deux exécutables (console et barre) dans le dossier d'installation, sauf ceux qui y sont déjà.
 ///
 /// Paramètres : le système et le plan.
-/// Retour : `Ok`, ou `Setup` (lien refusé, instance en cours, copie impossible).
+/// Retour : `Ok`, ou `Setup` (lien refusé, exécutable de barre absent, instance en cours, copie impossible).
 fn deploy(system: &dyn SetupSystem, plan: &InstallPlan) -> Result<(), ClientError> {
     if system.is_link(&plan.target_dir) {
         return Err(ClientError::Setup(
             "The install folder is a link (reparse point): refused.".to_owned(),
         ));
     }
-    system.create_dir_all(&plan.target_dir)?;
     let current = system.current_exe()?;
-    if same_path(&current, &plan.exe) {
+    let tray = current.with_file_name(TRAY_EXE_NAME);
+    if !system.file_exists(&tray) {
+        return Err(ClientError::Setup(format!(
+            "{TRAY_EXE_NAME} must sit next to {}: it was not found, nothing was installed.",
+            current.display()
+        )));
+    }
+    system.create_dir_all(&plan.target_dir)?;
+    copy_unless_installed(system, &tray, &plan.tray_exe)?;
+    copy_unless_installed(system, &current, &plan.exe)
+}
+
+/// Copie un exécutable vers sa destination, sauf s'il y est déjà.
+///
+/// Paramètres : le système, la source et la destination.
+/// Retour : `Ok`, ou l'erreur de copie.
+fn copy_unless_installed(system: &dyn SetupSystem, from: &Path, to: &Path) -> Result<(), ClientError> {
+    if same_path(from, to) {
         return Ok(());
     }
-    system.copy_file(&current, &plan.exe)
+    system.copy_file(from, to)
 }
 
 /// Écrit l'entrée de désinstallation et les raccourcis du plan.
@@ -91,7 +109,7 @@ fn register(system: &dyn SetupSystem, plan: &InstallPlan) -> Result<(), ClientEr
         if let Some(folder) = shortcut.link.parent() {
             system.create_dir_all(folder)?;
         }
-        system.write_shortcut(&shortcut.link, &plan.exe, shortcut.arguments, &plan.target_dir)?;
+        system.write_shortcut(&shortcut.link, &plan.tray_exe, shortcut.arguments, &plan.target_dir)?;
     }
     Ok(())
 }

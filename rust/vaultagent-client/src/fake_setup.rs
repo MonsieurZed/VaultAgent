@@ -48,7 +48,10 @@ impl FakeSetup {
     #[must_use]
     pub fn new() -> Self {
         let state = FakeState {
-            files: BTreeMap::from([(PathBuf::from("src/vaultagent.exe"), "binary".to_owned())]),
+            files: BTreeMap::from([
+                (PathBuf::from("src/vaultagent.exe"), "binary".to_owned()),
+                (PathBuf::from("src/vaultagent-tray.exe"), "tray-binary".to_owned()),
+            ]),
             ..FakeState::default()
         };
         Self {
@@ -116,6 +119,11 @@ impl SetupSystem for FakeSetup {
     /// Un chemin est un lien s'il a été déclaré tel.
     fn is_link(&self, path: &Path) -> bool {
         self.state.borrow().links.contains(path)
+    }
+
+    /// Un fichier existe s'il a été posé ou copié.
+    fn file_exists(&self, path: &Path) -> bool {
+        self.state.borrow().files.contains_key(path)
     }
 
     /// Un dossier existe s'il a été créé.
@@ -197,10 +205,12 @@ impl SetupSystem for FakeSetup {
         arguments: &str,
         _directory: &Path,
     ) -> Result<(), ClientError> {
-        self.state
-            .borrow_mut()
-            .shortcuts
-            .insert(link.to_path_buf(), format!("{} {arguments}", target.display()));
+        let text = if arguments.is_empty() {
+            target.display().to_string()
+        } else {
+            format!("{} {arguments}", target.display())
+        };
+        self.state.borrow_mut().shortcuts.insert(link.to_path_buf(), text);
         Ok(())
     }
 

@@ -72,6 +72,11 @@ impl SetupSystem for WindowsSetup {
         std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_attributes() & ATTRIBUTE_REPARSE_POINT != 0)
     }
 
+    /// Un fichier existe si ce chemin en est un.
+    fn file_exists(&self, path: &Path) -> bool {
+        path.is_file()
+    }
+
     /// Un dossier existe si ce chemin en est un.
     fn dir_exists(&self, path: &Path) -> bool {
         path.is_dir()
@@ -169,6 +174,7 @@ mod tests {
         std::fs::write(&from, b"x").unwrap();
         setup.create_dir_all(to.parent().unwrap()).unwrap();
         setup.copy_file(&from, &to).unwrap();
+        assert!(setup.file_exists(&to) && !setup.file_exists(to.parent().unwrap()));
         assert!(setup.dir_exists(to.parent().unwrap()));
         setup.remove_file(&from).unwrap();
         setup.remove_file(&from).unwrap();

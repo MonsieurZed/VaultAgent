@@ -15,42 +15,13 @@ use vaultagent_client::machine_name::machine_name;
 use vaultagent_client::pause::ThreadPause;
 use vaultagent_client::run::{Runtime, run};
 use vaultagent_client::transport::Transport;
-
-/// Dossier de données de l'application : `%LOCALAPPDATA%\VaultAgent` sous Windows, absent ailleurs.
-fn local_data() -> Option<std::path::PathBuf> {
-    std::env::var_os("LOCALAPPDATA")
-        .filter(|base| cfg!(windows) && !base.is_empty())
-        .map(|base| std::path::PathBuf::from(base).join("VaultAgent"))
-}
+use vaultagent_client::tray_launch::local_data;
 
 /// Dossier des données communes : `%ProgramData%` sous Windows, absent ailleurs.
 fn program_data() -> Option<std::path::PathBuf> {
     std::env::var_os("ProgramData")
         .filter(|base| cfg!(windows) && !base.is_empty())
         .map(std::path::PathBuf::from)
-}
-
-/// Lance l'application de barre (Windows) ; refuse ailleurs.
-///
-/// Paramètres : la ligne de commande analysée.
-/// Retour : le code de sortie, erreur JSON sur stderr si l'application ne démarre pas.
-#[cfg(windows)]
-fn run_tray(cli: &Cli) -> std::process::ExitCode {
-    let setup = vaultagent_client::tray_worker::WorkerSetup {
-        config: cli.config.clone(),
-        home: std::env::var_os("HOME"),
-        local_data: local_data(),
-        temp_dir: std::env::temp_dir(),
-        machine_name: machine_name(None, |name| std::env::var(name).ok()),
-        language: vaultagent_client::translate::Language::English,
-    };
-    match vaultagent_client::tray_run::run_tray(setup) {
-        Ok(code) => std::process::ExitCode::from(code.code()),
-        Err(error) => {
-            writeln!(std::io::stderr(), "{}", error.error_line()).unwrap_or_default();
-            std::process::ExitCode::from(error.exit_code().code())
-        }
-    }
 }
 
 /// Point d'entrée : erreurs d'usage sur stderr en JSON (code 1), aide et version sur stdout (code 0).
@@ -70,7 +41,7 @@ fn main() -> std::process::ExitCode {
     };
     #[cfg(windows)]
     if matches!(cli.command, Command::Tray) {
-        return run_tray(&cli);
+        return vaultagent_client::tray_launch::launch_tray(cli.config.clone());
     }
     let mut pause = ThreadPause;
     let factory = |address: &vaultagent_client::server_address::ServerAddress| -> Box<dyn Transport> {

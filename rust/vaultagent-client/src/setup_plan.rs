@@ -26,8 +26,11 @@ pub const BACKUP_NAME: &str = "PreviousDotnetRun";
 /// Nom du dossier d'installation, voisin de `VaultAgentClient` du client .NET.
 const INSTALL_FOLDER: &str = "VaultAgent";
 
-/// Nom de l'exécutable installé.
-const EXE_NAME: &str = "vaultagent.exe";
+/// Nom de l'exécutable console installé (CLI, désinstallation).
+pub const EXE_NAME: &str = "vaultagent.exe";
+
+/// Nom de l'exécutable de l'application de barre, sans console : cible des raccourcis et du démarrage automatique.
+pub const TRAY_EXE_NAME: &str = "vaultagent-tray.exe";
 
 /// Nom des raccourcis.
 const SHORTCUT_NAME: &str = "VaultAgent.lnk";
@@ -59,7 +62,7 @@ pub struct InstallOptions {
 pub struct ShortcutSpec {
     /// Chemin du `.lnk`.
     pub link: PathBuf,
-    /// Arguments de la cible.
+    /// Arguments de la cible (vides pour l'exécutable de barre).
     pub arguments: &'static str,
 }
 
@@ -68,11 +71,13 @@ pub struct ShortcutSpec {
 pub struct InstallPlan {
     /// Dossier d'installation.
     pub target_dir: PathBuf,
-    /// Exécutable installé.
+    /// Exécutable console installé.
     pub exe: PathBuf,
+    /// Exécutable de barre installé.
+    pub tray_exe: PathBuf,
     /// Valeurs de l'entrée de désinstallation.
     pub uninstall_values: Vec<(&'static str, RegistryValue)>,
-    /// Commande du démarrage automatique (valeur `Run`), écrite seulement avec `--startup`.
+    /// Commande du démarrage automatique (valeur `Run`) : l'exécutable de barre seul, écrite seulement avec `--startup`.
     pub run_command: String,
     /// Raccourcis à écrire.
     pub shortcuts: Vec<ShortcutSpec>,
@@ -115,7 +120,7 @@ pub fn same_path(left: &Path, right: &Path) -> bool {
 
 /// Commande entre guillemets : l'exécutable et un argument.
 ///
-/// Paramètres : l'exécutable et l'argument (`tray` ou `uninstall`).
+/// Paramètres : l'exécutable et l'argument (`uninstall`).
 /// Retour : `"<exe>" <argument>`.
 fn quoted_command(exe: &Path, argument: &str) -> String {
     format!("\"{}\" {argument}", exe.display())
@@ -129,6 +134,7 @@ fn quoted_command(exe: &Path, argument: &str) -> String {
 pub fn plan_install(locations: &Locations, options: InstallOptions, version: &str) -> InstallPlan {
     let target_dir = install_dir(&locations.local_app_data);
     let exe = target_dir.join(EXE_NAME);
+    let tray_exe = target_dir.join(TRAY_EXE_NAME);
     let text = |value: &str| RegistryValue::Text(value.to_owned());
     let uninstall_values = vec![
         ("DisplayName", text("VaultAgent")),
@@ -142,18 +148,19 @@ pub fn plan_install(locations: &Locations, options: InstallOptions, version: &st
     ];
     let mut shortcuts = vec![ShortcutSpec {
         link: locations.start_menu.join(SHORTCUT_NAME),
-        arguments: "tray",
+        arguments: "",
     }];
     if options.desktop {
         shortcuts.push(ShortcutSpec {
             link: locations.desktop.join(SHORTCUT_NAME),
-            arguments: "tray",
+            arguments: "",
         });
     }
     InstallPlan {
-        run_command: quoted_command(&exe, "tray"),
+        run_command: format!("\"{}\"", tray_exe.display()),
         target_dir,
         exe,
+        tray_exe,
         uninstall_values,
         shortcuts,
     }
@@ -203,12 +210,14 @@ mod tests {
         assert_eq!(value("NoModify"), Some(RegistryValue::Number(1)));
         assert_eq!(value("NoRepair"), Some(RegistryValue::Number(1)));
         let exe = plan.exe.display().to_string();
-        assert_eq!(plan.run_command, format!("\"{exe}\" tray"));
+        let tray = plan.tray_exe.display().to_string();
+        assert_eq!(plan.run_command, format!("\"{tray}\""));
         assert_eq!(
             value("UninstallString"),
             Some(RegistryValue::Text(format!("\"{exe}\" uninstall")))
         );
         assert!(plan.exe.ends_with("vaultagent.exe"));
+        assert!(plan.tray_exe.ends_with("vaultagent-tray.exe"));
     }
 
     #[test]
@@ -223,7 +232,7 @@ mod tests {
         assert_eq!(plan_install(&locations(), options(false), "1").shortcuts.len(), 1);
         let plan = plan_install(&locations(), options(true), "1");
         assert_eq!(plan.shortcuts.len(), 2);
-        assert!(plan.shortcuts.iter().all(|shortcut| shortcut.arguments == "tray"));
+        assert!(plan.shortcuts.iter().all(|shortcut| shortcut.arguments.is_empty()));
         assert_eq!(shortcut_paths(&locations()).len(), 2);
     }
 }

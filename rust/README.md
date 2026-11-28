@@ -474,7 +474,9 @@ Tests : conversion COSE EC2 et RSA, refus (site, drapeaux, identifiant, courbe, 
 
 ## Application de barre (tâche 4.5b)
 
-`vaultagent tray` (Windows) remplace l'interface WinForms du client .NET par du Win32 natif, sans .NET ni WebView. Une seule instance par session (mutex `Local\VaultAgentTrayClient`) ; une seconde instance sort sans rien faire.
+`vaultagent-tray.exe` (Windows) remplace l'interface WinForms du client .NET par du Win32 natif, sans .NET ni WebView. Une seule instance par session (mutex `Local\VaultAgentTrayClient`) ; une seconde instance sort sans rien faire.
+
+Deux binaires, un seul point d'entrée (`tray_launch::launch_tray`, utilisé par les deux) : `vaultagent.exe` est un binaire du sous-système console (sorties JSON de la CLI) et ouvrirait une fenêtre de console à côté de l'icône ; `vaultagent-tray.exe` (`src/main_tray.rs`, `windows_subsystem = "windows"`) lance la même application de barre sans console, sans argument. Les raccourcis (menu Démarrer, Bureau) et la valeur `Run` de `--startup` ciblent `vaultagent-tray.exe`. `vaultagent tray` reste disponible pour le diagnostic en terminal. Hors de Windows, `vaultagent-tray` sort avec le code d'usage 2. Le test `tests/subsystem.rs` lit l'en-tête PE des deux exécutables et échoue si la barre redevient console.
 
 `vaultagent-win32` (modules `ui_*`, fonctions sûres) : `create_window` et `UiHandler` (procédure de fenêtre qui rend des `UiEvent` sûrs ; gestionnaire gardé par `RefCell`, donc jamais ré-entré), `run_message_loop`, `Poster` (PostMessage depuis un autre fil), minuteries, `WindowRef::add_control` (texte, boutons, case, saisie, police Segoe UI), `TrayIcon` (`Shell_NotifyIconW` : ajout, info-bulle, bulle, retrait au `Drop`), `show_menu` (`TrackPopupMenu`, entrées désactivables), `Icon::shield` (bouclier calculé en mémoire par `shield_pixels` puis `CreateIconIndirect`), `SingleInstance`, `work_area`, `open_url` (`ShellExecuteW`), `registry_text` (HKCU), `user_locale_name`. Tests Win32 réels `#[ignore]` : `ui_live_tests` et un test par fenêtre du client.
 
@@ -495,7 +497,7 @@ Règle de validation en une étape (décision du 15/11, plan Rust) : le mode vie
 
 Menu : état, Demande de déverrouillage, Ouvrir le serveur, Associer ce client (aussi : double clic), Validation, Activer Windows Hello, Verrouiller maintenant, Désactiver l'acceptation automatique, Quitter. Interrogation toutes les 5 s ; une demande n'ouvre qu'une fois sa carte ou son invite.
 
-Tests : unitaires de toute la logique pure (faux transport, fausses preuves) ; Win32 réels uniquement `#[ignore]` (`cargo test -- --ignored --test-threads=1`, à ne pas lancer sans Zed : ils ouvrent une vraie icône, de vraies fenêtres et une carte). `vaultagent tray` ne se lance qu'à la main avec Zed, client .NET arrêté.
+Tests : unitaires de toute la logique pure (faux transport, fausses preuves) ; Win32 réels uniquement `#[ignore]` (`cargo test -- --ignored --test-threads=1`, à ne pas lancer sans Zed : ils ouvrent une vraie icône, de vraies fenêtres et une carte). `vaultagent-tray` (ou `vaultagent tray`) ne se lance qu'à la main avec Zed, client .NET arrêté.
 
 ## Installeur du client Windows (tâche 4.6)
 
@@ -503,23 +505,23 @@ Tests : unitaires de toute la logique pure (faux transport, fausses preuves) ; W
 
 | Commande | Effet |
 |---|---|
-| `vaultagent install [--startup] [--desktop] [--replace-dotnet]` | Copie l'exécutable courant vers `%LOCALAPPDATA%\Programs\VaultAgent\vaultagent.exe` (le .NET est dans `VaultAgentClient`), écrit l'entrée de désinstallation, le raccourci du menu Démarrer `VaultAgent.lnk` (cible `vaultagent.exe`, argument `tray`), et celui du Bureau avec `--desktop`. Relancée, elle met à jour sans erreur. |
+| `vaultagent install [--startup] [--desktop] [--replace-dotnet]` | Copie l'exécutable courant et `vaultagent-tray.exe` (pris à côté de lui ; absent, erreur `setup-failed` avant toute écriture) vers `%LOCALAPPDATA%\Programs\VaultAgent\` (le .NET est dans `VaultAgentClient`), écrit l'entrée de désinstallation, le raccourci du menu Démarrer `VaultAgent.lnk` (cible `vaultagent-tray.exe`, sans argument), et celui du Bureau avec `--desktop`. Relancée, elle met à jour sans erreur et réécrit un ancien raccourci `vaultagent.exe tray` vers la nouvelle cible. |
 | `vaultagent uninstall [--restore-dotnet]` | Retire la valeur de démarrage, l'entrée de désinstallation, les raccourcis, puis le dossier d'installation. |
 
 Registre (HKCU) :
 
 | Clé | Valeur |
 |---|---|
-| `Software\Microsoft\Windows\CurrentVersion\Uninstall\VaultAgent` | `DisplayName` « VaultAgent », `DisplayVersion` (version de la crate), `Publisher` « MonsieurZed », `InstallLocation`, `DisplayIcon`, `UninstallString` = `"<cible>\vaultagent.exe" uninstall`, `NoModify` et `NoRepair` à 1. |
-| `Software\Microsoft\Windows\CurrentVersion\Run` | `VaultAgent` = `"<cible>\vaultagent.exe" tray`, seulement avec `--startup`. |
+| `Software\Microsoft\Windows\CurrentVersion\Uninstall\VaultAgent` | `DisplayName` « VaultAgent », `DisplayVersion` (version de la crate), `Publisher` « MonsieurZed », `InstallLocation`, `DisplayIcon` (`vaultagent.exe`), `UninstallString` = `"<cible>\vaultagent.exe" uninstall`, `NoModify` et `NoRepair` à 1. |
+| `Software\Microsoft\Windows\CurrentVersion\Run` | `VaultAgent` = `"<cible>\vaultagent-tray.exe"` (sans argument), seulement avec `--startup`. |
 | `Software\MonsieurZed\VaultAgent\Setup` | `PreviousDotnetRun` : sauvegarde de la valeur `Run` `VaultAgentClient` du .NET. |
 
 Garde-fous et retour arrière :
 
 - `--startup` est refusé (erreur d'usage) si la valeur `Run` `VaultAgentClient` existe et que `--replace-dotnet` est absent : les deux applications de barre ne doivent pas tourner ensemble.
 - `--replace-dotnet` sauvegarde la valeur `Run` du .NET dans `PreviousDotnetRun`, puis la supprime. Aucun fichier du client .NET n'est supprimé et son processus n'est pas arrêté : le message de fin demande de le quitter à la main. `uninstall --restore-dotnet` remet la valeur depuis la sauvegarde puis efface la sauvegarde ; sans cette option, la sauvegarde reste.
-- Un dossier d'installation qui est un point de réanalyse (lien, jonction) est refusé. Si `vaultagent.exe` installé est en cours d'usage, la copie échoue avec la consigne de quitter l'application de barre ; aucun processus n'est tué.
-- Un exécutable ne peut pas se supprimer lui-même : lancé depuis le dossier installé, `uninstall` se copie dans `%TEMP%\vaultagent-uninstall\`, relance la copie avec la sous-commande cachée `uninstall --finish <dossier>` et sort ; la copie réessaie dix fois (300 ms) de supprimer le dossier. `--finish` refuse tout chemin autre que `%LOCALAPPDATA%\Programs\VaultAgent` (comparaison exacte, `..` jamais résolu). La copie temporaire reste dans `%TEMP%` (un exécutable ne se supprime pas en cours d'exécution).
+- Un dossier d'installation qui est un point de réanalyse (lien, jonction) est refusé. Si `vaultagent.exe` ou `vaultagent-tray.exe` installé est en cours d'usage, la copie échoue avec la consigne de quitter l'application de barre ; aucun processus n'est tué.
+- Un exécutable ne peut pas se supprimer lui-même : lancé depuis le dossier installé (l'un ou l'autre exécutable), `uninstall` copie `vaultagent.exe` dans `%TEMP%\vaultagent-uninstall\`, relance la copie avec la sous-commande cachée `uninstall --finish <dossier>` et sort ; la copie réessaie dix fois (300 ms) de supprimer le dossier. `--finish` refuse tout chemin autre que `%LOCALAPPDATA%\Programs\VaultAgent` (comparaison exacte, `..` jamais résolu). La copie temporaire reste dans `%TEMP%` (un exécutable ne se supprime pas en cours d'exécution).
 - **Conservé** : `%LOCALAPPDATA%\VaultAgent` (configuration, clé d'approbateur, clé d'élévation) n'est jamais touché ; pour couper l'accès du client, le révoquer sur le serveur.
 
 Sorties JSON sur stdout, sans secret. `install` : `{"version":1,"installPath":…,"startup":…,"desktopShortcut":…,"dotnetReplaced":…}` plus `notice` quand le .NET est remplacé ; `startup` dit si la valeur `Run` existe après l'installation. `uninstall` : `{"version":1,"uninstalled":true,"files":"removed|scheduled|absent","dotnetRestored":…,"dataKept":true,"notice":…}`. Erreurs : ligne JSON sur stderr (`usage` ou `setup-failed`, code de sortie 1 ou 2).

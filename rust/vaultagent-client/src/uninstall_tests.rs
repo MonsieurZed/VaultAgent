@@ -110,6 +110,37 @@ mod cases {
     }
 
     #[test]
+    fn the_installed_tray_binary_also_hands_the_removal_to_a_temporary_copy() {
+        let mut system = installed_system();
+        system.exe = target().join("vaultagent-tray.exe");
+        let report = json_of(&system, &args(false, None));
+        assert_eq!(report["files"], "scheduled");
+        let state = system.state.borrow();
+        assert!(state.dirs.contains(&target()));
+        assert_eq!(state.spawned.len(), 1);
+    }
+
+    #[test]
+    fn uninstall_removes_both_installed_executables() {
+        let system = installed_system();
+        assert!(
+            system
+                .state
+                .borrow()
+                .files
+                .contains_key(&target().join("vaultagent-tray.exe"))
+        );
+        json_of(&system, &args(false, None));
+        assert!(
+            !system
+                .state
+                .borrow()
+                .files
+                .contains_key(&target().join("vaultagent-tray.exe"))
+        );
+    }
+
+    #[test]
     fn finish_removes_exactly_the_install_folder_after_retries() {
         let system = installed_system();
         system.state.borrow_mut().locked_removals = 3;

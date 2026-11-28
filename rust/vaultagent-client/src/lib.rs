@@ -92,6 +92,7 @@ pub mod tray_app;
 pub mod tray_clock;
 #[cfg(windows)]
 pub mod tray_jobs;
+pub mod tray_launch;
 pub mod tray_menu;
 #[cfg(windows)]
 pub mod tray_run;

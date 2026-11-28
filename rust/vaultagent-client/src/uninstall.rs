@@ -126,14 +126,15 @@ fn removal_for(system: &dyn SetupSystem, plan: &InstallPlan) -> Result<Removal, 
         return Ok(Removal::Absent);
     }
     refuse_link(system, &plan.target_dir)?;
-    if same_path(&system.current_exe()?, &plan.exe) {
+    let current = system.current_exe()?;
+    if same_path(&current, &plan.exe) || same_path(&current, &plan.tray_exe) {
         Ok(Removal::Scheduled)
     } else {
         Ok(Removal::Direct)
     }
 }
 
-/// Copie l'exécutable courant dans le dossier temporaire et lui confie la suppression du dossier d'installation.
+/// Copie l'exécutable console installé dans le dossier temporaire et lui confie la suppression du dossier d'installation.
 ///
 /// Paramètres : le système et le plan.
 /// Retour : `Ok` une fois la copie lancée, ou l'erreur du système.
@@ -141,7 +142,7 @@ fn schedule_removal(system: &dyn SetupSystem, plan: &InstallPlan) -> Result<(), 
     let folder = system.temp_dir().join(TEMP_FOLDER);
     system.create_dir_all(&folder)?;
     let copy = folder.join("vaultagent.exe");
-    system.copy_file(&system.current_exe()?, &copy)?;
+    system.copy_file(&plan.exe, &copy)?;
     let arguments = vec![
         "uninstall".to_owned(),
         "--finish".to_owned(),

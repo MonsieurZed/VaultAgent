@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use crate::error::ClientError;
 
 /// Message rendu quand l'exécutable installé est verrouillé par une instance en cours.
-pub const LOCKED_MESSAGE: &str = "The installed vaultagent.exe is in use: quit the VaultAgent tray app (Quit in its menu), then run the command again.";
+pub const LOCKED_MESSAGE: &str = "An installed VaultAgent executable is in use: quit the VaultAgent tray app (Quit in its menu), then run the command again.";
 
 /// Dossier du système que l'installeur demande.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +59,12 @@ pub trait SetupSystem {
     /// Paramètres : le chemin.
     /// Retour : `true` si c'est un lien.
     fn is_link(&self, path: &Path) -> bool;
+
+    /// Indique si un fichier existe.
+    ///
+    /// Paramètres : le chemin.
+    /// Retour : `true` si le fichier existe.
+    fn file_exists(&self, path: &Path) -> bool;
 
     /// Indique si un dossier existe.
     ///

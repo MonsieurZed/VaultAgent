@@ -117,13 +117,15 @@ Example:
   vaultagent type <item-id> password https://example.test --process chrome --title \"My bank\"";
 
 /// Exemple de `tray`.
-pub const TRAY: &str = "Runs until Quit; one instance per user session; no JSON output.
+pub const TRAY: &str =
+    "Runs until Quit; one instance per user session; no JSON output. Opens a console window: the Start menu
+shortcut and the startup entry run vaultagent-tray.exe instead, which is the same app without a console.
 Example:
   vaultagent tray";
 
 /// Exemple de `install`.
-pub const INSTALL: &str = "Copies this executable to %LOCALAPPDATA%\\Programs\\VaultAgent (next to the .NET client's own folder),
-adds the Start menu shortcut and the uninstall entry; --desktop adds a Desktop shortcut.
+pub const INSTALL: &str = "Copies this executable and vaultagent-tray.exe (found next to it) to %LOCALAPPDATA%\\Programs\\VaultAgent (next to the .NET client's own folder),
+adds the Start menu shortcut (to vaultagent-tray.exe, no console window) and the uninstall entry; --desktop adds a Desktop shortcut.
 --startup starts the tray app at sign-in; it is refused while the .NET client starts with Windows, unless
 --replace-dotnet is given: its startup entry is then saved and removed (its files and process are not touched; quit it by hand).
 Running it again updates the installation. Prints {\"version\":1,\"installPath\":…,\"startup\":…,\"desktopShortcut\":…,\"dotnetReplaced\":…}.
