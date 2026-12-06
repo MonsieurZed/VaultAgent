@@ -7,9 +7,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::error::ClientError;
 
-/// Erreur de configuration à partir d'une erreur d'entrée-sortie, sans chemin ni contenu.
+/// Erreur de fichier privé (configuration ou dépôt) à partir d'une erreur d'entrée-sortie, sans chemin ni contenu.
 fn io_error(action: &str, error: &std::io::Error) -> ClientError {
-    ClientError::Config(format!("Cannot {action} the client configuration ({}).", error.kind()))
+    ClientError::Config(format!("Cannot {action} the private file ({}).", error.kind()))
 }
 
 /// Uid du processus courant, lu sans `unsafe` : le propriétaire de `/proc/self` (Linux).
@@ -38,14 +38,14 @@ pub fn check_private(path: &Path) -> Result<(), ClientError> {
 
 /// Indique si les métadonnées décrivent un fichier privé : sans accès de groupe ni d'autrui, propriétaire courant.
 #[cfg(unix)]
-fn is_private(details: &fs::Metadata) -> bool {
+pub(crate) fn is_private(details: &fs::Metadata) -> bool {
     use std::os::unix::fs::MetadataExt;
     details.mode() & 0o077 == 0 && process_owner().is_none_or(|uid| uid == details.uid())
 }
 
 /// Sans Unix, tout fichier est accepté.
 #[cfg(not(unix))]
-fn is_private(_details: &fs::Metadata) -> bool {
+pub(crate) fn is_private(_details: &fs::Metadata) -> bool {
     true
 }
 

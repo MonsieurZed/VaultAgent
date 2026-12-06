@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use crate::approval_commands::{Environment, run_approval, run_sign};
 use crate::cli::{Cli, Command};
 use crate::config_store::ConfigStore;
+use crate::deposit::run_deposit;
 use crate::elevation_system::ElevationSystem;
 use crate::error::ClientError;
 use crate::exit_code::ExitCode;
@@ -124,6 +125,7 @@ fn execute(cli: &Cli, runtime: &mut Runtime<'_>, err: &mut dyn Write) -> Result<
                 Command::Unlock { wait } => unlock(transport.as_ref(), token, vault, *wait, runtime.pause),
                 Command::Lock => lock(transport.as_ref(), token, vault).map(success),
                 Command::Seal(args) => run_seal(transport.as_ref(), token, vault, args).map(success),
+                Command::Deposit(args) => run_deposit(transport.as_ref(), &config, vault, args).map(success),
                 Command::Approval(approval) => {
                     let environment = Environment {
                         store: &store,

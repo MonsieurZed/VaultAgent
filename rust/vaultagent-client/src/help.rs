@@ -97,6 +97,13 @@ The value never leaves the program in clear text: stdout receives the encrypted 
 {encryptedKey, nonce, tag, data}, which only the holder of the private key can open.\n\
 Example:\n  vaultagent seal <item-id> password https://example.test --public-key <spki-base64>";
 
+/// Exemple de `deposit`.
+pub const DEPOSIT: &str = "Each field travels as an envelope opened in memory, then the file is written atomically as NAME=value lines
+(folder created 0700, file 0600). An existing file must be a regular file, mode 0600, owned by you.
+stdout receives only {\"deposited\":true,\"file\":…,\"lines\":N}; no value is ever printed.
+Example:
+  vaultagent deposit <item-id> https://opnsense.example.test --file ~/.secrets/opnsense-api.txt --line key=username --line secret=password";
+
 /// Exemple de `foreground`.
 pub const FOREGROUND: &str = "Prints {\"process\":\"<name>\",\"title\":\"<title>\"}; no server needed.
 Example:

@@ -1,6 +1,8 @@
 //! Client `VaultAgent` (bibliothèque et binaire `vaultagent`) : association, lecture, écriture, déverrouillage
 //! et remplissage. Sorties JSON versionnées et codes de sortie stables.
 //!
+//! Commande `deposit` : champs d'une fiche écrits dans un fichier local privé, par enveloppe.
+//!
 //! Tâche 4.5b : application de barre `tray` : logique pure (`tray_select`, `tray_menu`, `tray_status`,
 //! `tray_actions`, `elevation_disable`, `translate`, `iso_time`) et interface Win32 (Windows seulement).
 //!
@@ -30,6 +32,8 @@ pub mod config;
 pub mod config_path;
 pub mod config_store;
 pub mod decide;
+pub mod deposit;
+pub mod deposit_args;
 pub mod elevated_sign;
 pub mod elevation_disable;
 pub mod elevation_enroll;

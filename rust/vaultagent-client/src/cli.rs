@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 use crate::approval_commands::{ApprovalCommand, ElevationSignArgs};
+use crate::deposit_args::DepositArgs;
 use crate::help;
 use crate::reads::ReadCommand;
 use crate::seal::SealArgs;
@@ -119,6 +120,9 @@ pub enum Command {
     /// Rend une enveloppe chiffrée pour une clé publique ; aucune valeur en clair ne sort.
     #[command(about = "Return a field as an envelope encrypted for a public key; no clear value is printed.", after_help = help::SEAL)]
     Seal(SealArgs),
+    /// Écrit des champs d'une fiche dans un fichier local privé ; aucune valeur n'est affichée.
+    #[command(about = "Write item fields into a private local file; no value is printed.", after_help = help::DEPOSIT)]
+    Deposit(DepositArgs),
     /// Décrit la fenêtre au premier plan (Windows).
     #[command(about = "Describe the foreground window, to choose --process and --title (Windows).", after_help = help::FOREGROUND)]
     Foreground,
@@ -155,6 +159,7 @@ impl Command {
             | Self::Unlock { .. }
             | Self::Lock
             | Self::Seal(_)
+            | Self::Deposit(_)
             | Self::Foreground
             | Self::Tray
             | Self::Focus(_)
