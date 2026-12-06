@@ -6,7 +6,7 @@ use std::io::Write;
 
 use clap::Parser;
 use clap::error::ErrorKind;
-use vaultagent_client::cli::{Cli, Command};
+use vaultagent_client::cli::Cli;
 use vaultagent_client::elevation_system::system_elevation;
 use vaultagent_client::error::ClientError;
 use vaultagent_client::hello_system::system_hello;
@@ -69,7 +69,7 @@ fn main() -> std::process::ExitCode {
         }
     };
     #[cfg(windows)]
-    if matches!(cli.command, Command::Tray) {
+    if matches!(cli.command, vaultagent_client::cli::Command::Tray) {
         return run_tray(&cli);
     }
     let mut pause = ThreadPause;
