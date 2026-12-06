@@ -82,6 +82,24 @@ Si les outils ne peuvent ni exécuter les commandes localement ni utiliser un lo
 expliquer l'outil manquant. Ne pas passer un secret comme paramètre de texte fabriqué par le modèle.
 La disponibilité dans Claude Code ou Codex dépend de leurs outils réels ; ce skill n'installe aucun MCP.
 
+## Déposer un secret dans un fichier (Linux, client Rust)
+
+Quand un outil local lit ses identifiants dans un fichier (clé d'API, mot de passe de service), le client
+Rust `vaultagent` écrit les champs sans que la valeur passe par le modèle. La commande existe depuis le commit
+`9b98afc` ; au 06/12/2026, seul le binaire de la VM Dev (`~/.local/opt/vaultagent-rust/`) l'a (`vaultagent
+deposit --help` pour le vérifier ailleurs) :
+
+```bash
+vaultagent deposit UUID-DE-LA-FICHE https://origine-exacte --file ~/.secrets/outil.txt --line key=username --line secret=password
+```
+
+Chaque `--line NOM=CHAMP` (`username`, `password` ou `totp`) donne une ligne `NOM=valeur`, dans l'ordre.
+Le fichier est remplacé d'un coup (dossier `0700`, fichier `0600`). Un fichier existant qui n'est pas en
+`0600` ou à l'utilisateur, un lien ou une valeur vide ou multiligne : refus, rien n'est écrit. La sortie se
+limite à `{"deposited":true,"file":…,"lines":N}`. Ne jamais lire ni afficher le fichier ensuite (`cat`,
+`grep` d'une ligne) : vérifier seulement ses droits et son nombre de lignes (`stat`, `wc -l`). Ne plus écrire
+de script qui ouvre l'enveloppe de `seal`.
+
 ## Vérifier et terminer
 
 Le retour `{filled:true,...}` ou `{typed:true,...}` confirme l'opération de saisie, pas la connexion.
