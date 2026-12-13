@@ -39,7 +39,10 @@ fn words(session: &Session, window: Window, property: Atom) -> Result<Vec<u32>, 
 /// Paramètres : la session, la fenêtre, la propriété et le type attendu.
 /// Retour : le texte (UTF-8 avec remplacement), ou `None` si absent ou vide.
 fn text(session: &Session, window: Window, property: Atom, kind: Atom) -> Result<Option<String>, X11Error> {
-    let reply = session.conn.get_property(false, window, property, kind, 0, MAX_WORDS)?.reply()?;
+    let reply = session
+        .conn
+        .get_property(false, window, property, kind, 0, MAX_WORDS)?
+        .reply()?;
     Ok((!reply.value.is_empty()).then(|| String::from_utf8_lossy(&reply.value).into_owned()))
 }
 

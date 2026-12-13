@@ -6,10 +6,10 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use x11rb::connection::Connection;
+use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
     AtomEnum, ConnectionExt, CreateWindowAux, EventMask, InputFocus, PropMode, Window, WindowClass,
 };
-use x11rb::protocol::Event;
 use x11rb::wrapper::ConnectionExt as WrapperExt;
 
 use crate::session::Session;
@@ -71,15 +71,40 @@ pub fn create_window(session: &Session, title: &str) -> Window {
     let conn = &session.conn;
     let window = conn.generate_id().expect("identifiant de fenêtre");
     let aux = CreateWindowAux::new().event_mask(EventMask::KEY_PRESS | EventMask::KEY_RELEASE);
-    conn.create_window(0, window, session.root, 0, 0, 200, 100, 0, WindowClass::INPUT_OUTPUT, 0, &aux)
-        .expect("create_window");
-    conn.change_property8(PropMode::REPLACE, window, session.atoms.wm_name, session.atoms.utf8_string, title.as_bytes())
-        .expect("titre");
-    conn.change_property32(PropMode::REPLACE, window, session.atoms.wm_pid, AtomEnum::CARDINAL, &[std::process::id()])
-        .expect("pid");
+    conn.create_window(
+        0,
+        window,
+        session.root,
+        0,
+        0,
+        200,
+        100,
+        0,
+        WindowClass::INPUT_OUTPUT,
+        0,
+        &aux,
+    )
+    .expect("create_window");
+    conn.change_property8(
+        PropMode::REPLACE,
+        window,
+        session.atoms.wm_name,
+        session.atoms.utf8_string,
+        title.as_bytes(),
+    )
+    .expect("titre");
+    conn.change_property32(
+        PropMode::REPLACE,
+        window,
+        session.atoms.wm_pid,
+        AtomEnum::CARDINAL,
+        &[std::process::id()],
+    )
+    .expect("pid");
     conn.map_window(window).expect("map_window");
     conn.get_input_focus().expect("sync").reply().expect("sync");
-    conn.set_input_focus(InputFocus::POINTER_ROOT, window, x11rb::CURRENT_TIME).expect("focus");
+    conn.set_input_focus(InputFocus::POINTER_ROOT, window, x11rb::CURRENT_TIME)
+        .expect("focus");
     conn.get_input_focus().expect("sync").reply().expect("sync");
     window
 }
@@ -89,10 +114,22 @@ pub fn create_window(session: &Session, title: &str) -> Window {
 /// Paramètres : la session et la fenêtre à annoncer.
 pub fn announce(session: &Session, window: Window) {
     let conn = &session.conn;
-    conn.change_property32(PropMode::REPLACE, session.root, session.atoms.client_list, AtomEnum::WINDOW, &[window])
-        .expect("client list");
-    conn.change_property32(PropMode::REPLACE, session.root, session.atoms.active_window, AtomEnum::WINDOW, &[window])
-        .expect("active window");
+    conn.change_property32(
+        PropMode::REPLACE,
+        session.root,
+        session.atoms.client_list,
+        AtomEnum::WINDOW,
+        &[window],
+    )
+    .expect("client list");
+    conn.change_property32(
+        PropMode::REPLACE,
+        session.root,
+        session.atoms.active_window,
+        AtomEnum::WINDOW,
+        &[window],
+    )
+    .expect("active window");
     conn.get_input_focus().expect("sync").reply().expect("sync");
 }
 

@@ -18,7 +18,9 @@ pub fn parse_comm(raw: &str) -> Option<String> {
 /// Retour : le nom (par exemple `chrome`), ou `None` si le processus n'existe plus ou est illisible.
 #[must_use]
 pub fn process_name(pid: u32) -> Option<String> {
-    fs::read_to_string(format!("/proc/{pid}/comm")).ok().and_then(|raw| parse_comm(&raw))
+    fs::read_to_string(format!("/proc/{pid}/comm"))
+        .ok()
+        .and_then(|raw| parse_comm(&raw))
 }
 
 #[cfg(test)]

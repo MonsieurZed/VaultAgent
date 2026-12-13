@@ -7,6 +7,7 @@
 #![cfg(target_os = "linux")]
 
 pub mod error;
+pub mod grab;
 pub mod input;
 pub mod keysym;
 pub mod process;

@@ -7,6 +7,7 @@ use x11rb::protocol::xtest::{self, ConnectionExt as XTestExt};
 use zeroize::Zeroizing;
 
 use crate::error::{TypeError, X11Error};
+use crate::grab::ensure_keyboard_free;
 use crate::keysym::{free_keycode, keysym_for};
 use crate::session::Session;
 
@@ -28,7 +29,10 @@ impl BorrowedKeycode<'_> {
     fn assign(&self, keysym: u32) -> Result<(), X11Error> {
         let mut row = vec![0_u32; usize::from(self.per_keycode)];
         row[0] = keysym;
-        self.session.conn.change_keyboard_mapping(1, self.keycode, self.per_keycode, &row)?.check()?;
+        self.session
+            .conn
+            .change_keyboard_mapping(1, self.keycode, self.per_keycode, &row)?
+            .check()?;
         Ok(())
     }
 
@@ -43,7 +47,11 @@ impl Drop for BorrowedKeycode<'_> {
     /// Restaure le mapping vide du keycode, même après une erreur ou un refus.
     fn drop(&mut self) {
         let empty = vec![0_u32; usize::from(self.per_keycode)];
-        if let Ok(cookie) = self.session.conn.change_keyboard_mapping(1, self.keycode, self.per_keycode, &empty) {
+        if let Ok(cookie) = self
+            .session
+            .conn
+            .change_keyboard_mapping(1, self.keycode, self.per_keycode, &empty)
+        {
             cookie.check().unwrap_or_default();
         }
         self.session.conn.flush().unwrap_or_default();
@@ -84,8 +92,8 @@ fn press_and_release(session: &Session, keycode: u8) -> Result<(), X11Error> {
 ///
 /// # Errors
 ///
-/// `Refused` dès que `check` refuse (plus rien n'est tapé), `X11` si l'extension `XTest` manque ou si le serveur
-/// refuse une requête ; le mapping emprunté est restauré dans tous les cas.
+/// `Refused` dès que `check` refuse (plus rien n'est tapé), `X11(KeyboardGrabbed)` si un autre client tient le
+/// clavier avant un caractère, `X11` si l'extension `XTest` manque ou si le serveur refuse une requête ; le mapping emprunté est restauré dans tous les cas.
 pub fn type_text_on<E>(
     session: &Session,
     text: &Zeroizing<String>,
@@ -100,6 +108,7 @@ pub fn type_text_on<E>(
     let mut typed = 0;
     for character in text.chars() {
         check().map_err(|reason| TypeError::Refused { reason, typed })?;
+        ensure_keyboard_free(session)?;
         borrowed.assign(keysym_for(character))?;
         borrowed.sync()?;
         press_and_release(session, borrowed.keycode)?;

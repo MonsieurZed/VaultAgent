@@ -19,6 +19,8 @@ pub enum X11Error {
     InvalidWindow,
     /// Aucun keycode libre pour porter un caractère temporaire.
     NoFreeKeycode,
+    /// Un autre client tient le clavier (écran de verrouillage, menu) : la frappe n'atteindrait pas la cible.
+    KeyboardGrabbed,
 }
 
 impl fmt::Display for X11Error {
@@ -32,6 +34,9 @@ impl fmt::Display for X11Error {
             Self::UnreadableProperty(name) => write!(formatter, "The window property {name} is unreadable."),
             Self::InvalidWindow => formatter.write_str("The window identifier is not valid."),
             Self::NoFreeKeycode => formatter.write_str("No free keycode is available to type a character."),
+            Self::KeyboardGrabbed => {
+                formatter.write_str("Another client holds the keyboard (screen locked?): nothing is typed.")
+            }
         }
     }
 }
@@ -83,10 +88,18 @@ mod tests {
 
     #[test]
     fn messages_are_short_sentences() {
-        assert!(X11Error::Connect("no DISPLAY".to_owned()).to_string().contains("no DISPLAY"));
+        assert!(
+            X11Error::Connect("no DISPLAY".to_owned())
+                .to_string()
+                .contains("no DISPLAY")
+        );
         assert!(X11Error::MissingExtension("XTEST").to_string().contains("XTEST"));
         assert!(X11Error::NoForegroundWindow.to_string().contains("foreground"));
-        assert!(X11Error::UnreadableProperty("_NET_WM_PID").to_string().contains("_NET_WM_PID"));
+        assert!(
+            X11Error::UnreadableProperty("_NET_WM_PID")
+                .to_string()
+                .contains("_NET_WM_PID")
+        );
         assert!(X11Error::NoFreeKeycode.to_string().contains("keycode"));
         assert!(X11Error::InvalidWindow.to_string().contains("identifier"));
         assert!(X11Error::Request("x".to_owned()).to_string().contains("failed"));

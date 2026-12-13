@@ -50,7 +50,12 @@ impl Session {
     /// `Connect` sans display utilisable, `Request` si l'internement des atomes échoue.
     pub fn connect(display: Option<&str>) -> Result<Self, X11Error> {
         let (conn, screen) = RustConnection::connect(display).map_err(|error| X11Error::Connect(error.to_string()))?;
-        let root = conn.setup().roots.get(screen).ok_or_else(|| X11Error::Connect("no screen".to_owned()))?.root;
+        let root = conn
+            .setup()
+            .roots
+            .get(screen)
+            .ok_or_else(|| X11Error::Connect("no screen".to_owned()))?
+            .root;
         let atoms = Atoms {
             active_window: intern(&conn, "_NET_ACTIVE_WINDOW")?,
             client_list: intern(&conn, "_NET_CLIENT_LIST")?,

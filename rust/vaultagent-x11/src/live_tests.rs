@@ -6,7 +6,7 @@ use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{ConnectionExt, EventMask};
 use zeroize::Zeroizing;
 
-use crate::error::TypeError;
+use crate::error::{TypeError, X11Error};
 use crate::input::type_text_on;
 use crate::process::process_name;
 use crate::raise::bring_to_front_on;
@@ -83,10 +83,16 @@ fn every_character_is_checked_before_it_is_typed() {
     assert_eq!(keys.len(), 4);
     assert!(keys.iter().all(|&key| key == keys[0]));
     let setup = session.conn.setup();
-    let mapping = session.conn.get_keyboard_mapping(setup.min_keycode, setup.max_keycode - setup.min_keycode + 1);
+    let mapping = session
+        .conn
+        .get_keyboard_mapping(setup.min_keycode, setup.max_keycode - setup.min_keycode + 1);
     let reply = mapping.unwrap().reply().unwrap();
     let row = usize::from(keys[0] - setup.min_keycode) * usize::from(reply.keysyms_per_keycode);
-    assert!(reply.keysyms[row..row + usize::from(reply.keysyms_per_keycode)].iter().all(|&keysym| keysym == 0));
+    assert!(
+        reply.keysyms[row..row + usize::from(reply.keysyms_per_keycode)]
+            .iter()
+            .all(|&keysym| keysym == 0)
+    );
 }
 
 #[test]
@@ -101,7 +107,37 @@ fn a_refusal_stops_the_typing_at_once() {
         checks += 1;
         if checks > 2 { Err("target changed") } else { Ok(()) }
     });
-    assert_eq!(outcome, Err(TypeError::Refused { reason: "target changed", typed: 2 }));
+    assert_eq!(
+        outcome,
+        Err(TypeError::Refused {
+            reason: "target changed",
+            typed: 2
+        })
+    );
     assert_eq!(checks, 3);
     assert_eq!(pressed(&drain(&session)).len(), 2);
+}
+
+#[test]
+#[ignore = "lance un Xvfb"]
+fn a_held_keyboard_stops_the_typing_before_any_key() {
+    let Some(server) = XServer::start() else { return };
+    let session = server.session();
+    create_window(&session, TITLE);
+    let locker = server.session();
+    let grab = locker.conn.grab_keyboard(
+        false,
+        locker.root,
+        x11rb::CURRENT_TIME,
+        x11rb::protocol::xproto::GrabMode::ASYNC,
+        x11rb::protocol::xproto::GrabMode::ASYNC,
+    );
+    assert_eq!(
+        grab.unwrap().reply().unwrap().status,
+        x11rb::protocol::xproto::GrabStatus::SUCCESS
+    );
+    let secret = Zeroizing::new("abc".to_owned());
+    let outcome = type_text_on(&session, &secret, || Ok::<(), ()>(()));
+    assert_eq!(outcome, Err(TypeError::X11(X11Error::KeyboardGrabbed)));
+    assert!(pressed(&drain(&session)).is_empty());
 }
