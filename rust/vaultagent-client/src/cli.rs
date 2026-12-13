@@ -123,14 +123,14 @@ pub enum Command {
     /// Écrit des champs d'une fiche dans un fichier local privé ; aucune valeur n'est affichée.
     #[command(about = "Write item fields into a private local file; no value is printed.", after_help = help::DEPOSIT)]
     Deposit(DepositArgs),
-    /// Décrit la fenêtre au premier plan (Windows).
-    #[command(about = "Describe the foreground window, to choose --process and --title (Windows).", after_help = help::FOREGROUND)]
+    /// Décrit la fenêtre au premier plan (Windows et Linux X11).
+    #[command(about = "Describe the foreground window, to choose --process and --title (Windows, Linux X11).", after_help = help::FOREGROUND)]
     Foreground,
-    /// Met au premier plan l'unique fenêtre qui correspond à la cible (Windows).
-    #[command(about = "Bring the single matching window to the foreground (Windows).", after_help = help::FOCUS)]
+    /// Met au premier plan l'unique fenêtre qui correspond à la cible (Windows et Linux X11).
+    #[command(about = "Bring the single matching window to the foreground (Windows, Linux X11).", after_help = help::FOCUS)]
     Focus(WindowArgs),
-    /// Tape un champ de fiche dans la fenêtre cible, sans presse-papiers (Windows).
-    #[command(about = "Type a field into the target window, checking it before every character (Windows).", after_help = help::TYPE)]
+    /// Tape un champ de fiche dans la fenêtre cible, sans presse-papiers (Windows et Linux X11).
+    #[command(about = "Type a field into the target window, checking it before every character (Windows, Linux X11).", after_help = help::TYPE)]
     Type(TypeArgs),
     /// Application de barre : carte d'approbation, association, validation en une étape (Windows).
     #[command(about = "Run the tray app: approval cards, pairing, card or UAC validation (Windows).", after_help = help::TRAY)]

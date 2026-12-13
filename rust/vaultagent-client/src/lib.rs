@@ -14,7 +14,7 @@
 //!
 //! Tâche 4.2 : configuration protégée par DPAPI (`remote-client.json`) et clé d'approbateur (`approval-key.dpapi`).
 //!
-//! Tâche 4.1 : commandes de fenêtre `foreground`, `focus` et `type` (Windows), règles pures de la cible.
+//! Tâche 4.1 : commandes de fenêtre `foreground`, `focus` et `type` (Windows et Linux X11), règles pures de la cible.
 //!
 //! Tâches 3.1 à 3.6 : configuration privée, client HTTPS, association par approbation web, lectures, écritures,
 //! déverrouillage, verrouillage, `seal`, remplissage par enveloppe, aide et codes de sortie.
@@ -56,6 +56,8 @@ pub mod hello_system;
 pub mod help;
 pub mod https_transport;
 pub mod iso_time;
+#[cfg(target_os = "linux")]
+pub mod linux_system;
 pub mod machine_name;
 #[cfg(windows)]
 pub mod pair_window;

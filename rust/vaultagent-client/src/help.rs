@@ -105,7 +105,7 @@ Example:
   vaultagent deposit <item-id> https://opnsense.example.test --file ~/.secrets/opnsense-api.txt --line key=username --line secret=password";
 
 /// Exemple de `foreground`.
-pub const FOREGROUND: &str = "Prints {\"process\":\"<name>\",\"title\":\"<title>\"}; no server needed.
+pub const FOREGROUND: &str = "Prints {\"process\":\"<name>\",\"title\":\"<title>\"}; no server needed. On Linux the process is the\nname of /proc/<pid>/comm (for example chrome) and DISPLAY must point to an X11 session.
 Example:
   vaultagent foreground";
 
@@ -117,7 +117,7 @@ Example:
 
 /// Exemple de `type`, avec la règle de non-divulgation et le code 3.
 pub const TYPE: &str =
-    "The value is typed character by character with SendInput, never copied to the clipboard, never printed.
+    "The value is typed character by character (SendInput on Windows, XTest on Linux X11), never copied to the clipboard, never printed.
 The foreground window is checked before the request and before every character; exit code 3 with
 {\"typed\":false,\"reason\":…,\"expected\":…,\"foreground\":…} when it is not the target.
 Example:

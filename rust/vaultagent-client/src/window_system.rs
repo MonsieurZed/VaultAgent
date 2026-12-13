@@ -42,10 +42,22 @@ pub trait WindowSystem {
 ///
 /// # Errors
 ///
-/// `Usage` hors de Windows : ces commandes n'y existent pas.
+/// Jamais sous Windows.
 #[cfg(windows)]
 pub fn system() -> Result<Box<dyn WindowSystem>, ClientError> {
     Ok(Box::new(crate::windows_system::WindowsSystem))
+}
+
+/// Système de fenêtres réel de la plateforme.
+///
+/// Retour : le système X11 de la session.
+///
+/// # Errors
+///
+/// `Usage` sans `DISPLAY` (Wayland seul n'est pas géré), `Window` si la connexion X11 échoue.
+#[cfg(target_os = "linux")]
+pub fn system() -> Result<Box<dyn WindowSystem>, ClientError> {
+    Ok(Box::new(crate::linux_system::LinuxSystem::connect()?))
 }
 
 /// Système de fenêtres réel de la plateforme.
@@ -54,10 +66,10 @@ pub fn system() -> Result<Box<dyn WindowSystem>, ClientError> {
 ///
 /// # Errors
 ///
-/// `Usage` hors de Windows : ces commandes n'y existent pas.
-#[cfg(not(windows))]
+/// `Usage` hors de Windows et de Linux : ces commandes n'y existent pas.
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn system() -> Result<Box<dyn WindowSystem>, ClientError> {
     Err(ClientError::Usage(
-        "Window commands (foreground, focus, type) are available on Windows only.".to_owned(),
+        "Window commands (foreground, focus, type) are available on Windows and Linux (X11) only.".to_owned(),
     ))
 }

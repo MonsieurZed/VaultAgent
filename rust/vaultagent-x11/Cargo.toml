@@ -1,0 +1,16 @@
+[package]
+name = "vaultagent-x11"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Fenêtres et frappe X11 de VaultAgent : enveloppes sûres de x11rb (EWMH et XTest), sans unsafe."
+
+[lints]
+workspace = true
+
+[dependencies]
+zeroize.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb.workspace = true

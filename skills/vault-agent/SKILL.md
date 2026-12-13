@@ -22,7 +22,7 @@ Cette méthode sait créer des connexions, notes sécurisées et dossiers, lire 
 modifier les champs autorisés avec une révision attendue (adresses ajoutées ou retirées comprises), mettre
 une fiche en corbeille ou la restaurer, renommer ou supprimer un dossier. Pas de suppression définitive.
 
-Le **remplissage sous Windows** passe par le client VaultAgent installé dans
+Le **remplissage sous Windows** (et, depuis le client Rust, sous Linux X11, voir plus bas) passe par le client VaultAgent installé dans
 `%LOCALAPPDATA%\Programs\VaultAgentClient` (le service autonome 2.x n'est plus utilisé).
 Les champs disponibles sont `username`, `password` et `totp`. Le catalogue fournit les UUID,
 titres et origines des fiches ; les valeurs sont remplies par un helper sans être renvoyées au modèle.
@@ -32,7 +32,7 @@ titres et origines des fiches ; les valeurs sont remplies par un helper sans êt
 - Vérifier le site ou l'application demandés par l'utilisateur et le champ visé. Pour un site,
   comparer l'origine avec `origins` dans le catalogue. Une fiche trouvée par son nom ne suffit pas.
   Si plusieurs comptes conviennent ou si la cible diffère, demander le choix avant de remplir.
-- Les commandes doivent s'exécuter sur le PC Windows où le client est installé et associé, avec le même
+- Les commandes doivent s'exécuter sur le PC (Windows, ou Linux X11 avec le client Rust) où le client est installé et associé, avec le même
   compte et la même session Windows interactive. Un conteneur ou une session distante n'y accède
   pas automatiquement. Ne pas exposer le broker sur le réseau pour contourner cette limite.
 - Le script local [scripts/vault.mjs](scripts/vault.mjs) accepte seulement les commandes ci-dessous.
@@ -81,6 +81,18 @@ calcule le code à la demande, sans exposer la graine. Traiter chaque champ sép
 Si les outils ne peuvent ni exécuter les commandes localement ni utiliser un locator local,
 expliquer l'outil manquant. Ne pas passer un secret comme paramètre de texte fabriqué par le modèle.
 La disponibilité dans Claude Code ou Codex dépend de leurs outils réels ; ce skill n'installe aucun MCP.
+
+**Application ou navigateur sous Linux (session X11) :** le client Rust `vaultagent` tape par XTest dans la
+fenêtre active. Il faut une session X11 avec `DISPLAY` (RDP XFCE, pas Wayland seul) et un gestionnaire de
+fenêtres EWMH. Donner le focus au champ, puis :
+
+```bash
+vaultagent foreground
+vaultagent type UUID-DE-LA-FICHE password https://adresse-exacte-de-la-page --process chrome --title 'fragment du titre de la page'
+```
+
+`--process` est le nom `comm` (`chrome`, 15 caractères au plus). Mêmes garanties que sous Windows : cible vérifiée
+avant chaque caractère, refus code 3 si la fenêtre change, aucun presse-papiers, secret jamais affiché.
 
 ## Déposer un secret dans un fichier (Linux, client Rust)
 

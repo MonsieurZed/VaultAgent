@@ -9,7 +9,8 @@ les dépendances prévues et leurs justifications dans [`DEPENDANCES.md`](DEPEND
 | `vaultagent-core` | Logique pure, sans fichier, réseau ni horloge. |
 | `vaultagent-engine` | Trait `Engine` typé, types de domaine, faux moteur, moteur natif `sdk` sur le SDK Bitwarden (connexion et lectures en 2.1c, écritures en 2.1d). Licence GPL-3.0-only. |
 | `vaultagent-server` | Magasin chiffré, session, routes d'API (Linux). |
-| `vaultagent-client` | Binaire `vaultagent` : association, lecture, écriture, `seal`, remplissage ; commandes de fenêtre `foreground`, `focus`, `type` sous Windows (4.1). |
+| `vaultagent-client` | Binaire `vaultagent` : association, lecture, écriture, `seal`, remplissage ; commandes de fenêtre `foreground`, `focus`, `type` sous Windows (4.1) et sous Linux X11 (`vaultagent-x11`). |
+| `vaultagent-x11` | Linux seulement, sans `unsafe` : fenêtre active et liste des clients EWMH, mise au premier plan, frappe XTest contrôlée caractère par caractère, au-dessus de `x11rb`. |
 | `vaultagent-win32` | Seule crate autorisée à utiliser `unsafe` (Windows uniquement, vide ailleurs), déclarée dans son `Cargo.toml` : fenêtres, premier plan et `SendInput` (4.1), interface de barre (4.5b). |
 
 ## Commandes
@@ -320,8 +321,8 @@ vaultagent folder create <nom> | rename <folderId> <nom> | delete <folderId>   (
 vaultagent [--vault <id>] unlock [--wait <secondes 0-300>] | lock
 vaultagent [--vault <id>] seal <itemId> <username|password|totp> <origine-https> --public-key <spki-base64>
 vaultagent [--vault <id>] deposit <itemId> <origine-https> --file <chemin> --line <nom>=<username|password|totp> [--line …]
-vaultagent foreground | focus --process <exe> --title <fragment>   (Windows)
-vaultagent [--vault <id>] type <itemId> <username|password|totp> <origine-https> --process <exe> --title <fragment>   (Windows)
+vaultagent foreground | focus --process <exe> --title <fragment>   (Windows, Linux X11)
+vaultagent [--vault <id>] type <itemId> <username|password|totp> <origine-https> --process <exe> --title <fragment>   (Windows, Linux X11)
 ```
 
 - **Configuration** : `~/.config/vaultagent/client.json` = `{"server","token"}`, identique au client Node (une VM déjà associée n'a rien à refaire). `--config` la remplace (fichier en clair). Sous Windows sans `--config`, voir « Stockage DPAPI (tâche 4.2) ».
@@ -397,13 +398,29 @@ Côté `vaultagent-client` (logique pure compilée partout, commandes réelles s
 | `target_requirement` | `TargetRequirement::create(process, title)` : nom simple (64 caractères, lettres, chiffres, `.`, `_`, `-`, `.exe` retiré), fragment de 3 caractères au moins sans caractère de contrôle, titres génériques de navigateur refusés (comparaison sans accents ni casse) ; `matches` (processus exact sans casse, titre contenant le fragment sans casse). La lecture de `--process` et `--title` est faite par `clap` (`window_args`). |
 | `target_check` | `WindowSnapshot`, `verify` (fenêtre active = fenêtre capturée **et** conforme), `select_unique` (zéro ou plusieurs correspondances refusées), `verify_activated`. |
 | `target_report` | `WindowDescription`, `TargetRefusal`, lignes JSON : `{"process","title"}`, `{"typed":true,"field","clipboardUsed":false,"target"}`, `{"focused":true,"target"}`, refus `{"typed":false|"focused":false,"reason","expected","foreground"}` (`foreground` vaut `null` si illisible ; pas de clé `version`, comme Node). |
-| `window_system`, `windows_system` | Trait `WindowSystem` (`foreground`, `visible`, `bring_to_front`, `type_text`) ; `system()` rend le système Windows, `Usage` ailleurs ; `WindowsSystem` adapte `vaultagent-win32`. |
+| `window_system`, `windows_system` | Trait `WindowSystem` (`foreground`, `visible`, `bring_to_front`, `type_text`) ; `system()` rend le système Windows, le système X11 sous Linux (`Usage` sans `DISPLAY`, `window` si la connexion échoue), `Usage` ailleurs ; `WindowsSystem` adapte `vaultagent-win32`, `LinuxSystem` (`linux_system`) adapte `vaultagent-x11`. |
 | `window_commands`, `window_args` | `foreground`, `focus`, `type_text` ; arguments `clap`. |
 
 - **`foreground`** : décrit la fenêtre active (`{"process","title"}`) sans serveur ni configuration.
 - **`focus --process --title`** : active l'unique fenêtre visible qui correspond, puis relit le premier plan. Zéro, plusieurs correspondances ou activation refusée par Windows : code 3, `{"focused":false,…}`.
-- **`type <itemId> <field> <origin> --process --title`** : valide les arguments, vérifie le premier plan, puis `fill_with` avec un puits qui revérifie la cible avant chaque caractère, tape et laisse `Zeroizing` effacer la valeur. Refus de cible (avant la demande ou pendant la frappe) : code 3 et `{"typed":false,"reason","expected","foreground"}` sur stdout, forme lue par `checkTyped` de Node. Hors Windows ces trois commandes répondent `usage` (code 1). Elles utilisent la configuration de `--config`, ou sans cette option le stockage DPAPI (4.2).
+- **`type <itemId> <field> <origin> --process --title`** : valide les arguments, vérifie le premier plan, puis `fill_with` avec un puits qui revérifie la cible avant chaque caractère, tape et laisse `Zeroizing` effacer la valeur. Refus de cible (avant la demande ou pendant la frappe) : code 3 et `{"typed":false,"reason","expected","foreground"}` sur stdout, forme lue par `checkTyped` de Node. Hors Windows et Linux X11 ces trois commandes répondent `usage` (code 1). Elles utilisent la configuration de `--config`, ou sans cette option le stockage DPAPI (4.2).
 - Nouveaux codes d'erreur (stderr) : `target-refused` (porté par `ClientError::TargetRefused`, converti en rapport code 3 par `type`) et `window` (frappe refusée par Windows, code 2).
+
+## `vaultagent-x11` et commandes de fenêtre sous Linux
+
+`vaultagent-x11` (`#![cfg(target_os = "linux")]`, aucun `unsafe`, dépendance `x11rb` pure Rust avec XTest) offre les mêmes opérations que `vaultagent-win32` pour les commandes `foreground`, `focus` et `type`. Le gestionnaire de fenêtres doit annoncer `_NET_ACTIVE_WINDOW` et `_NET_CLIENT_LIST` (EWMH) ; la connexion lit `DISPLAY`.
+
+| Module | Rôle |
+|---|---|
+| `error` | `X11Error` (`Connect`, `Request`, `MissingExtension`, `NoForegroundWindow`, `UnreadableProperty`, `InvalidWindow`, `NoFreeKeycode`) et `TypeError` (`Refused {reason, typed}`, `X11`). |
+| `session` | `Session::connect(display)` : connexion, racine, atomes EWMH. |
+| `process` | Nom du processus lu dans `/proc/<pid>/comm` (`chrome`, 15 caractères au plus, limite du noyau). |
+| `window` | `WindowInfo {handle, process_id, process, title}`, `foreground()`, `visible_windows()`, `describe` ; pid par `_NET_WM_PID`, titre par `_NET_WM_NAME` puis `WM_NAME`. |
+| `raise` | `bring_to_front(id)` : message client `_NET_ACTIVE_WINDOW` (source 2) vers la racine. |
+| `keysym` | Keysym d'un caractère (Latin-1 direct, sinon `0x0100_0000 \| point de code`) et choix du dernier keycode libre. |
+| `input` | `type_text(&Zeroizing<String>, check)` : `check` avant chaque caractère, keysym affecté au keycode libre par `ChangeKeyboardMapping`, appui et relâchement XTest, synchronisation ; le mapping est vidé par une garde `Drop`, même après un refus ou une erreur. |
+
+Tests : unitaires (keysym ASCII, Latin-1, BMP, hors BMP, keycode libre sur mapping factice, `comm`) et quatre tests réels `#[ignore = "lance un Xvfb"]` (`cargo test -p vaultagent-x11 -- --ignored --test-threads=1`) qui lancent leur propre `Xvfb` sur un display libre dès `:99` et sautent s'il est absent : liste des fenêtres, message d'activation, un `check` par caractère, arrêt dès le premier refus et mapping restauré. Limites : Wayland seul n'est pas géré (XWayland pour ses fenêtres X11 uniquement) ; un nom de processus de plus de 15 caractères ne correspond pas à `comm`.
 
 ## Stockage DPAPI (tâche 4.2)
 
